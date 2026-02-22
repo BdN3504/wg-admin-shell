@@ -7,6 +7,11 @@ ORIG_CMD="$SSH_ORIGINAL_COMMAND"
 # QR codes directory
 QR_DIR="/var/lib/wg-qrcodes"
 
+# Load environment variables if present
+if [ -f ~/.config/environment ]; then
+    source ~/.config/environment
+fi
+
 # Auto-detect PiVPN configuration
 PIVPN_CONFIG="/etc/pivpn/wireguard/setupVars.conf"
 if [ -f "$PIVPN_CONFIG" ]; then
