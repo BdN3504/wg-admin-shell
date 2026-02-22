@@ -1,4 +1,5 @@
 # Allow wgadmin to run PiVPN commands without password
+# NOTE: Replace PIVPN_USER with the actual PiVPN install user during setup
 wgadmin ALL=(ALL) NOPASSWD: /usr/local/bin/pivpn
 wgadmin ALL=(ALL) NOPASSWD: /usr/bin/wg show wg0
 wgadmin ALL=(ALL) NOPASSWD: /usr/bin/wg show wg0 *

@@ -7,6 +7,27 @@ ORIG_CMD="$SSH_ORIGINAL_COMMAND"
 # QR codes directory
 QR_DIR="/var/lib/wg-qrcodes"
 
+# Auto-detect PiVPN configuration
+PIVPN_CONFIG="/etc/pivpn/wireguard/setupVars.conf"
+if [ -f "$PIVPN_CONFIG" ]; then
+    # Source the config to get variables
+    source <(grep -E "^(install_user|install_home|pivpnHOST)=" "$PIVPN_CONFIG")
+    PIVPN_USER="$install_user"
+    PIVPN_HOME="$install_home"
+    WG_HOSTNAME="$pivpnHOST"
+else
+    # Fallback if config not found
+    PIVPN_USER="${PIVPN_USER:-pivpn}"
+    PIVPN_HOME="${PIVPN_HOME:-/home/$PIVPN_USER}"
+    WG_HOSTNAME="${WG_HOSTNAME:-$(hostname -f)}"
+fi
+
+# QR code domain (can be overridden via environment variable)
+QR_DOMAIN="${QR_DOMAIN:-codes.example.com}"
+
+# HTTP port for QR server
+QR_PORT="${QR_PORT:-8888}"
+
 # Function to show help
 show_help() {
     echo "=== WireGuard Admin Shell ==="
@@ -25,7 +46,7 @@ show_help() {
     echo "  help                 - Show this help message"
     echo "  exit                 - Exit the shell"
     echo ""
-    echo "QR codes are accessible at (auto-deleted after 10 minutes): http://WG_SERVER_HOSTNAME:8888/wg-<name>-qr.png"
+    echo "QR codes are accessible at (auto-deleted after 10 minutes): http://${WG_HOSTNAME}:${QR_PORT}/wg-<name>-qr.png"
 }
 
 # Function to execute command
@@ -63,16 +84,17 @@ execute_cmd() {
                 return 1
             fi
             CLEAN_NAME=$(basename "$ARGS")
-            if sudo test -f "/home/PIVPN_USER/configs/${CLEAN_NAME}.conf"; then
+            CONFIG_PATH="${PIVPN_HOME}/configs/${CLEAN_NAME}.conf"
+            if sudo test -f "$CONFIG_PATH"; then
                 OUTPUT_FILE="${QR_DIR}/wg-${CLEAN_NAME}-qr.png"
-                sudo /usr/bin/qrencode -t PNG -o "$OUTPUT_FILE" -r "/home/PIVPN_USER/configs/${CLEAN_NAME}.conf"
+                sudo /usr/bin/qrencode -t PNG -o "$OUTPUT_FILE" -r "$CONFIG_PATH"
                 sudo chown wgadmin:wgadmin "$OUTPUT_FILE"
                 sudo chmod 644 "$OUTPUT_FILE"
                 echo "QR code generated successfully! (will auto-delete in 10 minutes)"
                 echo ""
                 echo "Access via browser:"
-                echo "  Local:    http://WG_SERVER_HOSTNAME:8888/wg-${CLEAN_NAME}-qr.png"
-                echo "  External: https://QR_DOMAIN/wg-${CLEAN_NAME}-qr.png"
+                echo "  Local:    http://${WG_HOSTNAME}:${QR_PORT}/wg-${CLEAN_NAME}-qr.png"
+                echo "  External: https://${QR_DOMAIN}/wg-${CLEAN_NAME}-qr.png"
                 echo ""
                 echo "Or use 'config ${CLEAN_NAME}' to copy the config manually"
             else
@@ -114,15 +136,16 @@ execute_cmd() {
             fi
             # Only allow reading from configs directory, prevent path traversal
             CLEAN_NAME=$(basename "$ARGS")
-            if sudo test -f "/home/PIVPN_USER/configs/${CLEAN_NAME}.conf"; then
-                sudo /bin/cat "/home/PIVPN_USER/configs/${CLEAN_NAME}.conf"
+            CONFIG_PATH="${PIVPN_HOME}/configs/${CLEAN_NAME}.conf"
+            if sudo test -f "$CONFIG_PATH"; then
+                sudo /bin/cat "$CONFIG_PATH"
             else
                 echo "Error: Config file not found: ${CLEAN_NAME}.conf"
                 return 1
             fi
             ;;
         configs)
-            local configs=$(sudo /usr/bin/find /home/PIVPN_USER/configs/ -maxdepth 1 -name "*.conf" -type f 2>/dev/null)
+            local configs=$(sudo /usr/bin/find "${PIVPN_HOME}/configs/" -maxdepth 1 -name "*.conf" -type f 2>/dev/null)
             if [ -n "$configs" ]; then
                 echo "$configs" | xargs -n1 basename | sed 's/.conf$//'
             else

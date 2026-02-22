@@ -27,71 +27,49 @@ A secure, restricted SSH shell for managing WireGuard VPN clients remotely via P
 - Root/sudo access for setup
 - Optional: Reverse proxy server (e.g., Caddy) for external HTTPS access
 
+## How It Works
+
+### Auto-Detection
+
+The restricted shell automatically detects PiVPN configuration by reading `/etc/pivpn/wireguard/setupVars.conf`:
+- **PiVPN User**: Reads `install_user` (which user installed PiVPN)
+- **Config Path**: Reads `install_home` (where configs are stored)
+- **Hostname**: Reads `pivpnHOST` (WireGuard endpoint hostname)
+
+This means **no manual editing** of paths or usernames is required. The script adapts to your PiVPN installation automatically.
+
+### Configuration Override
+
+The QR code domain can be set via environment variable:
+- During installation: Prompted by `install.sh`
+- After installation: Set `QR_DOMAIN` in `/home/wgadmin/.config/environment`
+
 ## Installation
 
-### 1. Create Restricted User
+### Quick Install (Recommended)
+
+Run the automated installation script on your PiVPN server:
 
 ```bash
-# Create wgadmin user
-sudo useradd -m -s /bin/bash -c "WireGuard Admin User" wgadmin
-
-# Create SSH directory
-sudo mkdir -p /home/wgadmin/.ssh
-sudo chmod 700 /home/wgadmin/.ssh
+sudo ./install.sh
 ```
 
-### 2. Add User to PiVPN User's Group
+The script will:
+- **Auto-detect** PiVPN user, home directory, and hostname
+- Create wgadmin user and configure permissions
+- Install and configure all services
+- Set up automatic cleanup
 
-Replace `PIVPN_USER` with the user that installed PiVPN (usually the default user):
+You'll only need to provide:
+- QR code domain name (e.g., codes.example.com)
 
-```bash
-sudo usermod -a -G PIVPN_USER wgadmin
-```
+### Post-Installation Steps
 
-### 3. Set Up Group Permissions
+#### 1. Set Up SSH Key Authentication
 
-```bash
-# Make configs accessible to the group
-sudo chmod 750 /home/PIVPN_USER
-sudo chmod 750 /home/PIVPN_USER/configs
-sudo chmod 640 /home/PIVPN_USER/configs/*.conf
-```
-
-### 4. Install Restricted Shell
+Add your SSH public key with command restriction:
 
 ```bash
-# Copy the script
-sudo cp scripts/restricted-shell.sh /home/wgadmin/restricted-shell.sh
-sudo chmod +x /home/wgadmin/restricted-shell.sh
-sudo chown wgadmin:wgadmin /home/wgadmin/restricted-shell.sh
-
-# Edit the script to replace placeholders
-sudo nano /home/wgadmin/restricted-shell.sh
-# Replace: PIVPN_USER, WG_SERVER_HOSTNAME, QR_DOMAIN
-```
-
-### 5. Configure Sudo Permissions
-
-```bash
-# Copy sudoers file
-sudo cp sudoers-wgadmin /etc/sudoers.d/wgadmin
-
-# Edit to replace PIVPN_USER
-sudo nano /etc/sudoers.d/wgadmin
-
-# Set correct permissions
-sudo chmod 440 /etc/sudoers.d/wgadmin
-
-# Validate
-sudo visudo -c
-```
-
-### 6. Set Up SSH Key Authentication
-
-Generate an SSH key for the mobile device or copy an existing one:
-
-```bash
-# Configure authorized_keys with command restriction
 sudo tee /home/wgadmin/.ssh/authorized_keys << EOF
 command="/home/wgadmin/restricted-shell.sh" ssh-ed25519 YOUR_PUBLIC_KEY user@device
 EOF
@@ -100,47 +78,7 @@ sudo chmod 600 /home/wgadmin/.ssh/authorized_keys
 sudo chown -R wgadmin:wgadmin /home/wgadmin/.ssh
 ```
 
-### 7. Create QR Codes Directory
-
-```bash
-sudo mkdir -p /var/lib/wg-qrcodes
-sudo chown wgadmin:wgadmin /var/lib/wg-qrcodes
-sudo chmod 755 /var/lib/wg-qrcodes
-```
-
-### 8. Install QR Code HTTP Server
-
-```bash
-# Copy service file
-sudo cp systemd/wg-qr-server.service /etc/systemd/system/
-
-# Enable and start
-sudo systemctl daemon-reload
-sudo systemctl enable wg-qr-server.service
-sudo systemctl start wg-qr-server.service
-
-# Verify
-sudo systemctl status wg-qr-server.service
-```
-
-### 9. Install Automatic Cleanup
-
-```bash
-# Copy service and timer
-sudo cp systemd/wg-qr-cleanup.service /etc/systemd/system/
-sudo cp systemd/wg-qr-cleanup.timer /etc/systemd/system/
-
-# Enable and start timer
-sudo systemctl daemon-reload
-sudo systemctl enable wg-qr-cleanup.timer
-sudo systemctl start wg-qr-cleanup.timer
-
-# Verify
-sudo systemctl status wg-qr-cleanup.timer
-systemctl list-timers wg-qr-cleanup.timer
-```
-
-### 10. Configure Reverse Proxy (Optional)
+#### 2. Configure Reverse Proxy (Optional)
 
 For external HTTPS access to QR codes:
 
@@ -155,8 +93,8 @@ sudo systemctl reload caddy
 ```
 
 Don't forget to:
-- Add DNS record for `codes.example.com` pointing to your reverse proxy
-- Update the `QR_DOMAIN` in `restricted-shell.sh`
+- Add DNS record for `codes.example.com` pointing to your reverse proxy server
+- The QR_DOMAIN is set during installation via the install script
 
 ## Usage
 
