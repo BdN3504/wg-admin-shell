@@ -16,19 +16,23 @@ fi
 PIVPN_CONFIG="/etc/pivpn/wireguard/setupVars.conf"
 if [ -f "$PIVPN_CONFIG" ]; then
     # Source the config to get variables
-    source <(grep -E "^(install_user|install_home|pivpnHOST)=" "$PIVPN_CONFIG")
+    source <(grep -E "^(install_user|install_home|pivpnHOST|pivpnNET|subnetClass)=" "$PIVPN_CONFIG")
     PIVPN_USER="$install_user"
     PIVPN_HOME="$install_home"
     WG_HOSTNAME="$pivpnHOST"
+    PIVPN_NET="$pivpnNET"
+    SUBNET_CLASS="$subnetClass"
 else
     # Fallback if config not found
     PIVPN_USER="${PIVPN_USER:-pivpn}"
     PIVPN_HOME="${PIVPN_HOME:-/home/$PIVPN_USER}"
     WG_HOSTNAME="${WG_HOSTNAME:-$(hostname -f)}"
+    PIVPN_NET="${PIVPN_NET:-10.0.0.0}"
+    SUBNET_CLASS="${SUBNET_CLASS:-24}"
 fi
 
-# QR code domain (can be overridden via environment variable)
-QR_DOMAIN="${QR_DOMAIN:-codes.example.com}"
+# QR code domain - use hostname by default for local/tunnel access
+QR_DOMAIN="${QR_DOMAIN:-$(hostname)}"
 
 # HTTP port for QR server
 QR_PORT="${QR_PORT:-8888}"
@@ -51,7 +55,8 @@ show_help() {
     echo "  help                 - Show this help message"
     echo "  exit                 - Exit the shell"
     echo ""
-    echo "QR codes are accessible at (auto-deleted after 10 minutes): http://${WG_HOSTNAME}:${QR_PORT}/wg-<name>-qr.png"
+    echo "QR codes: http://${QR_DOMAIN}:${QR_PORT}/wg-<name>-qr.png"
+    echo "(Only accessible from tunnel or local network, auto-deleted after 10 min)"
 }
 
 # Function to execute command
@@ -97,9 +102,12 @@ execute_cmd() {
                 sudo chmod 644 "$OUTPUT_FILE"
                 echo "QR code generated successfully! (will auto-delete in 10 minutes)"
                 echo ""
-                echo "Access via browser:"
-                echo "  Local:    http://${WG_HOSTNAME}:${QR_PORT}/wg-${CLEAN_NAME}-qr.png"
-                echo "  External: https://${QR_DOMAIN}/wg-${CLEAN_NAME}-qr.png"
+                echo "Access via browser (tunnel/local network only):"
+                echo "  http://${QR_DOMAIN}:${QR_PORT}/wg-${CLEAN_NAME}-qr.png"
+                echo ""
+                echo "Note: QR codes are only accessible from:"
+                echo "  - WireGuard tunnel (${PIVPN_NET}/${SUBNET_CLASS})"
+                echo "  - Local network"
                 echo ""
                 echo "Or use 'config ${CLEAN_NAME}' to copy the config manually"
             else

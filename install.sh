@@ -39,9 +39,10 @@ echo "  PiVPN Home: $PIVPN_HOME"
 echo "  WG Hostname: $WG_HOSTNAME"
 echo ""
 
-# Ask for QR domain
-read -p "Enter QR code domain (e.g., codes.example.com) [default: codes.example.com]: " QR_DOMAIN_INPUT
-QR_DOMAIN="${QR_DOMAIN_INPUT:-codes.example.com}"
+# Ask for QR domain (hostname for tunnel/local access)
+echo "The QR code server will be accessible from the tunnel and local network only."
+read -p "Enter hostname for QR access (e.g., $(hostname)) [default: $(hostname)]: " QR_DOMAIN_INPUT
+QR_DOMAIN="${QR_DOMAIN_INPUT:-$(hostname)}"
 echo ""
 
 # Create wgadmin user
@@ -90,6 +91,12 @@ if ! grep -q ".config/environment" /home/wgadmin/.bashrc 2>/dev/null; then
 fi
 
 echo -e "${GREEN}✓${NC} Restricted shell installed"
+
+# Install QR HTTP server script
+echo "Installing QR HTTP server script..."
+cp scripts/qr-http-server.py /usr/local/bin/qr-http-server.py
+chmod +x /usr/local/bin/qr-http-server.py
+echo -e "${GREEN}✓${NC} QR HTTP server script installed"
 
 # Configure sudo permissions
 echo "Configuring sudo permissions..."

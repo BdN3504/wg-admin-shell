@@ -60,8 +60,8 @@ The script will:
 - Install and configure all services
 - Set up automatic cleanup
 
-You'll only need to provide:
-- QR code domain name (e.g., codes.example.com)
+You'll be prompted for:
+- QR code hostname (defaults to server hostname for tunnel/local access)
 
 ### Post-Installation Steps
 
@@ -78,23 +78,34 @@ sudo chmod 600 /home/wgadmin/.ssh/authorized_keys
 sudo chown -R wgadmin:wgadmin /home/wgadmin/.ssh
 ```
 
-#### 2. Configure Reverse Proxy (Optional)
+#### 2. Add Local DNS Entry
 
-For external HTTPS access to QR codes:
+Add a DNS record for the QR hostname pointing to the WireGuard server IP (for tunnel/local access only):
 
 ```bash
-# Add to your Caddyfile (on reverse proxy server)
-codes.example.com {
-    reverse_proxy http://WG_SERVER_IP:8888
-}
-
-# Reload Caddy
-sudo systemctl reload caddy
+# Example: Add to /etc/hosts or your local DNS server
+192.168.1.10 wg-server
 ```
 
-Don't forget to:
-- Add DNS record for `codes.example.com` pointing to your reverse proxy server
-- The QR_DOMAIN is set during installation via the install script
+### Security Model
+
+**QR Code Access Restrictions:**
+
+The HTTP server only accepts connections from:
+- WireGuard tunnel subnet (auto-detected from PiVPN config)
+- Local network (auto-detected from server IP)
+
+**Why this matters:**
+- QR codes are NOT exposed to the internet
+- You must be connected via VPN or on local network to access them
+- Even if someone discovers the URL, they cannot access it externally
+- No need for authentication - network isolation provides security
+
+This means when you're away:
+1. Connect to your WireGuard VPN from your phone
+2. SSH to wgadmin@server (via tunnel)
+3. Generate QR code with `qrpng <name>`
+4. Access via browser while still on VPN: `http://server-hostname:8888/wg-<name>-qr.png`
 
 ## Usage
 
