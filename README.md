@@ -131,6 +131,7 @@ Available commands:
   qrpng <name>         - Generate QR code PNG file for a client
   qrlist               - List available QR code PNG files
   qrclean <name>       - Delete a QR code PNG file
+  share <name>         - Display config for copy/paste (for Bitwarden Send)
   clients              - Show connected clients
   status               - Show WireGuard server status
   config <name>        - View client config file
