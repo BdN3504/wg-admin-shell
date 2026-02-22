@@ -48,6 +48,7 @@ show_help() {
     echo "  qrpng <name>         - Generate QR code PNG file for a client"
     echo "  qrlist               - List available QR code PNG files"
     echo "  qrclean <name>       - Delete a QR code PNG file"
+    echo "  share <name>         - Display config for copy/paste (for Bitwarden Send)"
     echo "  clients              - Show connected clients"
     echo "  status               - Show WireGuard server status"
     echo "  config <name>        - View client config file"
@@ -132,6 +133,39 @@ execute_cmd() {
                 echo "QR code deleted: wg-${CLEAN_NAME}-qr.png"
             else
                 echo "Error: QR code not found: wg-${CLEAN_NAME}-qr.png"
+                return 1
+            fi
+            ;;
+        share)
+            if [ -z "$ARGS" ] || [ "$ARGS" = "$CMD" ]; then
+                echo "Error: Client name required"
+                echo "Usage: share <name>"
+                return 1
+            fi
+            CLEAN_NAME=$(basename "$ARGS")
+            CONFIG_PATH="${PIVPN_HOME}/configs/${CLEAN_NAME}.conf"
+            if sudo test -f "$CONFIG_PATH"; then
+                echo "========================================"
+                echo "WireGuard Config: ${CLEAN_NAME}"
+                echo "========================================"
+                echo ""
+                sudo /bin/cat "$CONFIG_PATH"
+                echo ""
+                echo "========================================"
+                echo ""
+                echo "Instructions:"
+                echo "1. Long-press in ConnectBot to select text"
+                echo "2. Select all config text above"
+                echo "3. Copy to clipboard"
+                echo "4. Create Bitwarden Send with the config"
+                echo "5. Share the Send link with your friend"
+                echo ""
+                echo "Security: Use Bitwarden Send with:"
+                echo "  - Password protection (optional)"
+                echo "  - 1-hour expiration"
+                echo "  - Max 1-2 access count"
+            else
+                echo "Error: Config file not found: ${CLEAN_NAME}.conf"
                 return 1
             fi
             ;;
