@@ -39,10 +39,25 @@ echo "  PiVPN Home: $PIVPN_HOME"
 echo "  WG Hostname: $WG_HOSTNAME"
 echo ""
 
-# Ask for QR domain (hostname for tunnel/local access)
+# Ask about reverse proxy configuration
 echo "The QR code server will be accessible from the tunnel and local network only."
-read -p "Enter hostname for QR access (e.g., $(hostname)) [default: $(hostname)]: " QR_DOMAIN_INPUT
-QR_DOMAIN="${QR_DOMAIN_INPUT:-$(hostname)}"
+echo ""
+read -p "Do you have a reverse proxy (e.g., Caddy/Nginx) for HTTPS access? [y/N]: " HAS_PROXY
+
+if [[ "$HAS_PROXY" =~ ^[Yy]$ ]]; then
+    read -p "Enter HTTPS domain for QR access (e.g., codes.example.com): " QR_DOMAIN_INPUT
+    QR_DOMAIN="${QR_DOMAIN_INPUT}"
+    QR_URL_SCHEME="https"
+    QR_PORT=""
+    echo "QR codes will be accessible via: https://${QR_DOMAIN}"
+else
+    echo "Without reverse proxy, QR codes will be accessible via HTTP on port 8888"
+    read -p "Enter IP address or hostname [default: $(hostname)]: " QR_DOMAIN_INPUT
+    QR_DOMAIN="${QR_DOMAIN_INPUT:-$(hostname)}"
+    QR_URL_SCHEME="http"
+    QR_PORT="8888"
+    echo "QR codes will be accessible via: http://${QR_DOMAIN}:8888"
+fi
 echo ""
 
 # Create wgadmin user
@@ -79,9 +94,13 @@ cp scripts/restricted-shell.sh /home/wgadmin/restricted-shell.sh
 chmod +x /home/wgadmin/restricted-shell.sh
 chown wgadmin:wgadmin /home/wgadmin/restricted-shell.sh
 
-# Set QR_DOMAIN as environment variable for wgadmin
+# Set QR configuration as environment variables for wgadmin
 mkdir -p /home/wgadmin/.config
-echo "export QR_DOMAIN=\"$QR_DOMAIN\"" > /home/wgadmin/.config/environment
+cat > /home/wgadmin/.config/environment << EOF
+export QR_DOMAIN="$QR_DOMAIN"
+export QR_URL_SCHEME="$QR_URL_SCHEME"
+export QR_PORT="$QR_PORT"
+EOF
 chown wgadmin:wgadmin /home/wgadmin/.config/environment
 chmod 644 /home/wgadmin/.config/environment
 

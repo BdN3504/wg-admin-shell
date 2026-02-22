@@ -31,11 +31,19 @@ else
     SUBNET_CLASS="${SUBNET_CLASS:-24}"
 fi
 
-# QR code domain - use hostname by default for local/tunnel access
+# QR code URL configuration - use hostname by default for local/tunnel access
 QR_DOMAIN="${QR_DOMAIN:-$(hostname)}"
-
-# HTTP port for QR server
+QR_URL_SCHEME="${QR_URL_SCHEME:-http}"
 QR_PORT="${QR_PORT:-8888}"
+
+# Build QR URL
+if [ "$QR_URL_SCHEME" = "https" ]; then
+    # HTTPS always without port (reverse proxy handles it)
+    QR_BASE_URL="https://${QR_DOMAIN}"
+else
+    # HTTP needs explicit port
+    QR_BASE_URL="http://${QR_DOMAIN}:${QR_PORT}"
+fi
 
 # Function to show help
 show_help() {
@@ -56,7 +64,7 @@ show_help() {
     echo "  help                 - Show this help message"
     echo "  exit                 - Exit the shell"
     echo ""
-    echo "QR codes: http://${QR_DOMAIN}:${QR_PORT}/wg-<name>-qr.png"
+    echo "QR codes: ${QR_BASE_URL}/wg-<name>-qr.png"
     echo "(Only accessible from tunnel or local network, auto-deleted after 10 min)"
 }
 
@@ -104,13 +112,13 @@ execute_cmd() {
                 echo "QR code generated successfully! (will auto-delete in 10 minutes)"
                 echo ""
                 echo "Access via browser (tunnel/local network only):"
-                echo "  http://${QR_DOMAIN}:${QR_PORT}/wg-${CLEAN_NAME}-qr.png"
+                echo "  ${QR_BASE_URL}/wg-${CLEAN_NAME}-qr.png"
                 echo ""
                 echo "Note: QR codes are only accessible from:"
                 echo "  - WireGuard tunnel (${PIVPN_NET}/${SUBNET_CLASS})"
                 echo "  - Local network"
                 echo ""
-                echo "Or use 'config ${CLEAN_NAME}' to copy the config manually"
+                echo "Or use 'share ${CLEAN_NAME}' to get the config for Bitwarden Send"
             else
                 echo "Error: Config file not found: ${CLEAN_NAME}.conf"
                 return 1
@@ -118,7 +126,11 @@ execute_cmd() {
             ;;
         qrlist)
             echo "Available QR code PNG files:"
-            ls -1h "${QR_DIR}"/*.png 2>/dev/null | xargs -n1 basename || echo "No QR codes found"
+            if ls "${QR_DIR}"/*.png 1>/dev/null 2>&1; then
+                ls -1h "${QR_DIR}"/*.png | xargs -n1 basename
+            else
+                echo "No QR codes found"
+            fi
             ;;
         qrclean)
             if [ -z "$ARGS" ] || [ "$ARGS" = "$CMD" ]; then
