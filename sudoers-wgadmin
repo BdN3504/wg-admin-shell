@@ -1,0 +1,10 @@
+# Allow wgadmin to run PiVPN commands without password
+wgadmin ALL=(ALL) NOPASSWD: /usr/local/bin/pivpn
+wgadmin ALL=(ALL) NOPASSWD: /usr/bin/wg show wg0
+wgadmin ALL=(ALL) NOPASSWD: /usr/bin/wg show wg0 *
+wgadmin ALL=(ALL) NOPASSWD: /usr/bin/find /home/PIVPN_USER/configs/ -maxdepth 1 -name *.conf -type f
+wgadmin ALL=(ALL) NOPASSWD: /usr/bin/test -f /home/PIVPN_USER/configs/*.conf
+wgadmin ALL=(ALL) NOPASSWD: /bin/cat /home/PIVPN_USER/configs/*.conf
+wgadmin ALL=(ALL) NOPASSWD: /usr/bin/qrencode -t PNG -o /var/lib/wg-qrcodes/wg-*-qr.png -r /home/PIVPN_USER/configs/*.conf
+wgadmin ALL=(ALL) NOPASSWD: /bin/chown wgadmin\:wgadmin /var/lib/wg-qrcodes/wg-*-qr.png
+wgadmin ALL=(ALL) NOPASSWD: /bin/chmod 644 /var/lib/wg-qrcodes/wg-*-qr.png

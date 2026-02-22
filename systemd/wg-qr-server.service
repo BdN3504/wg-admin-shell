@@ -1,0 +1,14 @@
+[Unit]
+Description=WireGuard QR Code HTTP Server
+After=network.target
+
+[Service]
+Type=simple
+User=wgadmin
+WorkingDirectory=/var/lib/wg-qrcodes
+ExecStart=/usr/bin/python3 -m http.server 8888 --directory /var/lib/wg-qrcodes
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

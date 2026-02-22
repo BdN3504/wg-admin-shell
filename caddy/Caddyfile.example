@@ -1,0 +1,6 @@
+# Example Caddy configuration for WireGuard QR code server
+# Add this to your Caddyfile on your reverse proxy server
+
+codes.example.com {
+	reverse_proxy http://WG_SERVER_IP:8888
+}

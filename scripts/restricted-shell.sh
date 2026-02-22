@@ -1,0 +1,177 @@
+#!/bin/bash
+# Restricted shell for WireGuard administration
+
+# Get the original SSH command
+ORIG_CMD="$SSH_ORIGINAL_COMMAND"
+
+# QR codes directory
+QR_DIR="/var/lib/wg-qrcodes"
+
+# Function to show help
+show_help() {
+    echo "=== WireGuard Admin Shell ==="
+    echo "Available commands:"
+    echo "  add <name>           - Add a new WireGuard client"
+    echo "  remove               - Remove a WireGuard client (interactive)"
+    echo "  list                 - List all WireGuard clients"
+    echo "  qr <name>            - Show QR code for a client (terminal)"
+    echo "  qrpng <name>         - Generate QR code PNG file for a client"
+    echo "  qrlist               - List available QR code PNG files"
+    echo "  qrclean <name>       - Delete a QR code PNG file"
+    echo "  clients              - Show connected clients"
+    echo "  status               - Show WireGuard server status"
+    echo "  config <name>        - View client config file"
+    echo "  configs              - List available config files"
+    echo "  help                 - Show this help message"
+    echo "  exit                 - Exit the shell"
+    echo ""
+    echo "QR codes are accessible at (auto-deleted after 10 minutes): http://WG_SERVER_HOSTNAME:8888/wg-<name>-qr.png"
+}
+
+# Function to execute command
+execute_cmd() {
+    local CMD=$(echo "$1" | awk '{print $1}')
+    local ARGS=$(echo "$1" | cut -d' ' -f2-)
+    
+    case "$CMD" in
+        add)
+            if [ -z "$ARGS" ] || [ "$ARGS" = "$CMD" ]; then
+                echo "Error: Client name required"
+                echo "Usage: add <name>"
+                return 1
+            fi
+            sudo /usr/local/bin/pivpn add -n "$ARGS"
+            ;;
+        remove)
+            sudo /usr/local/bin/pivpn remove
+            ;;
+        list)
+            sudo /usr/local/bin/pivpn list
+            ;;
+        qr)
+            if [ -z "$ARGS" ] || [ "$ARGS" = "$CMD" ]; then
+                echo "Error: Client name required"
+                echo "Usage: qr <name>"
+                return 1
+            fi
+            sudo /usr/local/bin/pivpn -qr "$ARGS"
+            ;;
+        qrpng)
+            if [ -z "$ARGS" ] || [ "$ARGS" = "$CMD" ]; then
+                echo "Error: Client name required"
+                echo "Usage: qrpng <name>"
+                return 1
+            fi
+            CLEAN_NAME=$(basename "$ARGS")
+            if sudo test -f "/home/PIVPN_USER/configs/${CLEAN_NAME}.conf"; then
+                OUTPUT_FILE="${QR_DIR}/wg-${CLEAN_NAME}-qr.png"
+                sudo /usr/bin/qrencode -t PNG -o "$OUTPUT_FILE" -r "/home/PIVPN_USER/configs/${CLEAN_NAME}.conf"
+                sudo chown wgadmin:wgadmin "$OUTPUT_FILE"
+                sudo chmod 644 "$OUTPUT_FILE"
+                echo "QR code generated successfully! (will auto-delete in 10 minutes)"
+                echo ""
+                echo "Access via browser:"
+                echo "  Local:    http://WG_SERVER_HOSTNAME:8888/wg-${CLEAN_NAME}-qr.png"
+                echo "  External: https://QR_DOMAIN/wg-${CLEAN_NAME}-qr.png"
+                echo ""
+                echo "Or use 'config ${CLEAN_NAME}' to copy the config manually"
+            else
+                echo "Error: Config file not found: ${CLEAN_NAME}.conf"
+                return 1
+            fi
+            ;;
+        qrlist)
+            echo "Available QR code PNG files:"
+            ls -1h "${QR_DIR}"/*.png 2>/dev/null | xargs -n1 basename || echo "No QR codes found"
+            ;;
+        qrclean)
+            if [ -z "$ARGS" ] || [ "$ARGS" = "$CMD" ]; then
+                echo "Error: Client name required"
+                echo "Usage: qrclean <name>"
+                return 1
+            fi
+            CLEAN_NAME=$(basename "$ARGS")
+            QR_FILE="${QR_DIR}/wg-${CLEAN_NAME}-qr.png"
+            if [ -f "$QR_FILE" ]; then
+                rm "$QR_FILE"
+                echo "QR code deleted: wg-${CLEAN_NAME}-qr.png"
+            else
+                echo "Error: QR code not found: wg-${CLEAN_NAME}-qr.png"
+                return 1
+            fi
+            ;;
+        clients)
+            sudo /usr/local/bin/pivpn clients
+            ;;
+        status)
+            sudo /usr/bin/wg show wg0
+            ;;
+        config)
+            if [ -z "$ARGS" ] || [ "$ARGS" = "$CMD" ]; then
+                echo "Error: Client name required"
+                echo "Usage: config <name>"
+                return 1
+            fi
+            # Only allow reading from configs directory, prevent path traversal
+            CLEAN_NAME=$(basename "$ARGS")
+            if sudo test -f "/home/PIVPN_USER/configs/${CLEAN_NAME}.conf"; then
+                sudo /bin/cat "/home/PIVPN_USER/configs/${CLEAN_NAME}.conf"
+            else
+                echo "Error: Config file not found: ${CLEAN_NAME}.conf"
+                return 1
+            fi
+            ;;
+        configs)
+            local configs=$(sudo /usr/bin/find /home/PIVPN_USER/configs/ -maxdepth 1 -name "*.conf" -type f 2>/dev/null)
+            if [ -n "$configs" ]; then
+                echo "$configs" | xargs -n1 basename | sed 's/.conf$//'
+            else
+                echo "No config files found"
+            fi
+            ;;
+        help|"")
+            show_help
+            ;;
+        exit|quit|logout)
+            echo "Goodbye!"
+            exit 0
+            ;;
+        *)
+            echo "Error: Unknown command '$CMD'"
+            echo "Type 'help' to see available commands"
+            return 1
+            ;;
+    esac
+}
+
+# If no command specified (interactive mode)
+if [ -z "$ORIG_CMD" ]; then
+    show_help
+    # Interactive loop
+    while true; do
+        echo -n "wg> "
+        read -r INPUT
+        
+        # Check if read failed (connection closed)
+        if [ $? -ne 0 ]; then
+            exit 0
+        fi
+        
+        # Skip empty lines
+        [ -z "$INPUT" ] && continue
+        
+        # Check for exit commands
+        case "$INPUT" in
+            exit|quit|logout)
+                echo "Goodbye!"
+                exit 0
+                ;;
+        esac
+        
+        # Execute the command
+        execute_cmd "$INPUT"
+    done
+else
+    # Non-interactive mode (command passed via SSH)
+    execute_cmd "$ORIG_CMD"
+fi

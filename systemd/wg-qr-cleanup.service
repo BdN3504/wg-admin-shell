@@ -1,0 +1,10 @@
+[Unit]
+Description=Clean up old WireGuard QR codes
+Documentation=man:find(1)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/find /var/lib/wg-qrcodes -name "wg-*-qr.png" -type f -mmin +10 -delete
+User=wgadmin
+StandardOutput=journal
+StandardError=journal
